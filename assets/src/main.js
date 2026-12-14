@@ -30,6 +30,7 @@ import {
   STARTUP_DELAY, log, warn,
 } from './core/env.js'
 import { settings, saveSettings } from './core/settings.js'
+import { createPomodoro } from './core/pomodoro.js'
 import { normalizePlateMetrics } from './shared/protocol.js'
 import { normalizeSchedule } from './shared/work-schedule.js'
 import { HIT_MASK_W, HIT_MASK_H, HIT_GROW, HIT_FORMS, buildHitMask, maskHit } from './render/hit-test.js'
@@ -230,6 +231,7 @@ export function startPet(mountContainer, getPendingInteractions) {
     if (startupTimer) { clearTimeout(startupTimer); startupTimer = 0 }
     stopClockTimer()
     if (resizeTimer) { clearTimeout(resizeTimer); resizeTimer = 0 }
+    pomodoro.dispose()
     try { if (stateApi) stateApi.dispose() } catch (err) {}
     try { if (dragApi) dragApi.dispose() } catch (err) {}
     try { if (bubbleApi) bubbleApi.dispose() } catch (err) {}
@@ -381,7 +383,18 @@ export function startPet(mountContainer, getPendingInteractions) {
 
   // ————————————————————— 组合：创建 UI 实例 —————————————————————
   // 此时函数声明已提升、var 别名都已赋值，依赖全部就绪。
+  const pomodoro = createPomodoro({
+    render: view => {
+      if (panelUi?.isOpen()) panelUi.updatePomodoro(view)
+    },
+    alarm: message => {
+      if (settings.enabled === false) return
+      playSound('coin')
+      showBubble(message, 7500)
+    },
+  })
   panelUi = createPanel({
+    pomodoro,
     settings: settings, saveSettings: saveSettings, resolveFlip: resolveFlip,
     layout: layout, repositionForAnchor: repositionForAnchor, applyOpacity: applyOpacity,
     hideBubble: hideBubble, refreshBubble: refreshBubble, audioEnsure: audioEnsure, loadSounds: loadSounds, playSound: playSound,
@@ -393,6 +406,7 @@ export function startPet(mountContainer, getPendingInteractions) {
   // 不要再 append 到 body，否则会越过 DSH 设置页的层级。
   var petOverlayRoot = host.parentNode || document.body
   bubbleApi = createBubble({
+    pomodoro,
     getState: function () { return stateApi ? stateApi.getState() : null }, pet: pet, size: size, settings: settings,
     voiceDuration: function (text) { return voice ? voice.duration(text) : 0 },
     offwork: function () { return settings.offwork || '' },
@@ -439,6 +453,7 @@ export function startPet(mountContainer, getPendingInteractions) {
       loadHostConfig()
       loadDialogueConfig()
       loadSounds()
+      pomodoro.tick()
       log('启动完成', ANIMATION_NAMES.length, 'animations · size', settings.size, '· mirror', settings.mirror)
 
       window.__dshClosurePet = {

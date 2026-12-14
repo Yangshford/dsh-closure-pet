@@ -392,6 +392,16 @@ export function createBubble(deps) {
     return parts.join(' · ')
   }
 
+  function withTimer(rows) {
+    const view = deps.pomodoro?.snapshot()
+    if (!view?.active) return rows
+    const row = { text: view.label + ' ' + view.text, size: BUBBLE_SIZE, color: view.phase === 'focus' ? '#6555b8' : '#2f855a' }
+    // 日程里放在台词前，保留最后一行给点击交互。
+    if (settings.bubbleClock !== false) rows.splice(-1, 0, row)
+    else rows.push(row)
+    return rows
+  }
+
   // 气泡内容：金额行最大，其余为小字辅助行（分级排版由 bubbleTiers 开关控制）
   function bubbleLines() {
     if (approval) {
@@ -425,16 +435,15 @@ export function createBubble(deps) {
       if (settings.bubbleClock !== false) {
         var clockRows = clockLines()
         if (clockRows.length) clockRows[clockRows.length - 1] = dialogRow
-        return clockRows
+        return withTimer(clockRows)
       }
       var info = infoLines()
       if (info.length && info[0].bold && info[0].size >= BUBBLE_SIZE_MID) {
         info[0] = { text: '余额 ' + info[0].text, size: info[0].size, bold: info[0].bold }
       }
-      return info.concat([dialogRow])
+      return withTimer(info).concat([dialogRow])
     }
-    if (settings.bubbleClock !== false) return clockLines()
-    return infoLines()
+    return withTimer(settings.bubbleClock !== false ? clockLines() : infoLines())
   }
 
   // 常规气泡（3.3 起）：时间 / 日期星期 / 距下班倒计时 / 阿米娅台词

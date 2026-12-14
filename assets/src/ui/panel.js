@@ -6,6 +6,7 @@
 
 import { SIZE_MIN, SIZE_MAX, BUBBLE_SCALE_MIN, BUBBLE_SCALE_MAX, SNAP_STRENGTH_MIN, SNAP_STRENGTH_MAX } from '../core/env.js'
 import { createPlateSettings } from './plate-settings.js'
+import { addPomodoroControls } from './pomodoro-panel.js'
 
 export function createPanel(deps) {
   var settings = deps.settings
@@ -30,6 +31,7 @@ export function createPanel(deps) {
 
   // ————————————————————— 设置面板 —————————————————————
   var panel = null
+  var updatePomodoro = null
   function panelIsOpen() { return !!(panel && panel.style.display === 'block') }
 
   function buildPanel() {
@@ -54,6 +56,13 @@ export function createPanel(deps) {
       el.appendChild(name)
       panel.appendChild(el)
       return el
+    }
+
+    if (deps.pomodoro) {
+      updatePomodoro = addPomodoroControls(panel, deps.pomodoro, function () {
+        audioEnsure()
+        loadSounds()
+      }, reposition)
     }
 
     // 镜像
@@ -474,6 +483,7 @@ export function createPanel(deps) {
       panelApi.syncPlatePositionLocked()
     }
     panel.style.display = 'block'
+    if (updatePomodoro) updatePomodoro(deps.pomodoro.snapshot())
     reposition()
   }
 
@@ -509,6 +519,7 @@ export function createPanel(deps) {
 
   return {
     open: openPanel, close: closePanel, isOpen: panelIsOpen, contains: insidePanel,
+    updatePomodoro: function (view) { if (updatePomodoro) updatePomodoro(view) },
     reposition: reposition, updatePlateMetrics: plateSettings.update, dispose: dispose,
   }
 }
