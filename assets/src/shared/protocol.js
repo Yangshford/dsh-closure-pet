@@ -7,6 +7,9 @@
 //
 // 该文件必须保持「纯数据 + 纯函数」：宿主直接 import，浏览器侧由 esbuild 打进 lib/client.js。
 
+import { OFFWORK_DEFAULT, OFFWORK_RE, normalizeSchedule } from './work-schedule.js'
+export { OFFWORK_DEFAULT, OFFWORK_RE }
+
 export const SCHEMA_VERSION = 1
 
 export const URL_PREFIX = '/dsh-closure'
@@ -50,9 +53,6 @@ export function normalizePlateMetrics(metrics) {
 
 // 设置页低频项
 export const LOW_THRESHOLD_DEFAULT = 10
-// 气泡倒计时默认下班时间
-export const OFFWORK_DEFAULT = '17:30'
-export const OFFWORK_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
 export const IDLE_CHATTER_MINUTES_DEFAULT = 10
 export const IDLE_CHATTER_CHANCE_DEFAULT = 0.5
 export const DIALOGUE_KEYS = [
@@ -108,6 +108,7 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   bubbleClock: true,
   // 下班时间 'HH:MM'，用来算倒计时
   offwork: OFFWORK_DEFAULT,
+  workSchedule: null,
   dialogues: {},
 })
 
@@ -154,6 +155,7 @@ export function normalizeSettings(raw, base) {
   if (Array.isArray(raw.plateMetrics)) out.plateMetrics = normalizePlateMetrics(raw.plateMetrics)
   if (typeof raw.bubbleClock === 'boolean') out.bubbleClock = raw.bubbleClock
   if (raw.offwork !== undefined && OFFWORK_RE.test(String(raw.offwork))) out.offwork = String(raw.offwork)
+  if (raw.workSchedule !== undefined) out.workSchedule = normalizeSchedule(raw.workSchedule, out.workSchedule)
   if (raw.dialogues && typeof raw.dialogues === 'object') {
     out.dialogues = { ...normalizeDialogues(out.dialogues), ...normalizeDialogues(raw.dialogues) }
   }

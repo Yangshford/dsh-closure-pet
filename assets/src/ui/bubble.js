@@ -439,8 +439,8 @@ export function createBubble(deps) {
 
   // 常规气泡（3.3 起）：时间 / 日期星期 / 距下班倒计时 / 阿米娅台词
   function clockLines() {
-    var info = clockInfo(new Date(), deps.offwork ? deps.offwork() : '')
-    if (!bubbleQuote) bubbleQuote = nextQuote()
+    var info = clockInfo(new Date(), deps.offwork ? deps.offwork() : '', settings.workSchedule)
+    if (!bubbleQuote || (settings.workSchedule?.enabled && info.off && bubbleQuote.includes('下班'))) bubbleQuote = nextQuote()
     return [
       { text: info.time, size: BUBBLE_SIZE_BIG, bold: true },
       { text: info.date, size: BUBBLE_SIZE },

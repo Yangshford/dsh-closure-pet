@@ -76,6 +76,9 @@ function handleConfigPut(req, res) {
     // 副窗不回写这两个开关：enabled 属于 DSH 网页层，desktopWindow 由宿主 /desktop 路由管理。
     delete patch.enabled
     delete patch.desktopWindow
+    // 这两项只在 DSH 设置页编辑，副窗保存其他设置时不要覆盖。
+    delete patch.workSchedule
+    delete patch.offwork
     const cfg = C.readConfigFile()
     cfg.version = cfg.version || 1
     cfg.settings = Object.assign({}, cfg.settings || {}, patch)

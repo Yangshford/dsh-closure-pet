@@ -43,14 +43,25 @@ function writeConfigFile(cfg) {
   } catch (e) { log('config write failed: ' + e.message); return false }
 }
 
+// 复用已有的 /state 轮询，只在配置文件变化时重新读取日程。
+let scheduleMtime = -1
+let schedule = {}
 function idleState() {
+  try {
+    const mtime = fs.statSync(CONFIG_FILE).mtimeMs
+    if (mtime !== scheduleMtime) {
+      const settings = readConfigFile().settings || {}
+      schedule = { workSchedule: settings.workSchedule, offwork: settings.offwork }
+      scheduleMtime = mtime
+    }
+  } catch { /* 首次启动可能尚无配置文件 */ }
   return {
     seq: 0, schemaVersion: 1, ts: 0, period: 'offline', periodSeq: 0,
     work: { mode: 'idle', since: Date.now() }, tools: { ok: 0, fail: 0 }, errors: { count: 0 },
     pendingApprovals: [], turnEnd: { seq: 0 }, topUpSeq: 0, agentRunning: false,
     balance: { ok: false, stale: true, reason: 'desktop-idle', currency: 'CNY' },
     spend: { day: '', today: 0, tokensToday: 0, turnAmount: 0, sources: [] },
-    config: { lowThreshold: 10 },
+    config: { lowThreshold: 10, ...schedule },
   }
 }
 

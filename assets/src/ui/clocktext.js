@@ -3,7 +3,8 @@
 // 常规气泡 = 当前时间 / 日期+星期 / 距下班倒计时 / 一句阿米娅台词。
 // 这里只产出文案与状态，字号与颜色由 ui/bubble.js 决定。
 
-export const OFFWORK_DEFAULT = '17:30'
+import { OFFWORK_DEFAULT, OFFWORK_RE, weekday, endLabel, minutes } from '../shared/work-schedule.js'
+export { OFFWORK_DEFAULT }
 
 const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
 
@@ -33,7 +34,7 @@ export function pad2(n) {
 
 /** 'HH:MM' -> 当天分钟数；非法返回 null */
 export function parseOffwork(text) {
-  var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(text || ''))
+  var m = OFFWORK_RE.exec(String(text || ''))
   if (!m) return null
   return Number(m[1]) * 60 + Number(m[2])
 }
@@ -47,12 +48,33 @@ export function spanText(minutes) {
   return pad2(hours) + ' 时 ' + pad2(mins) + ' 分'
 }
 
+function scheduleInfo(day, now) {
+  const last = day.filter(slot => slot.enabled).at(-1)
+  if (!last) return { off: true, offwork: '', countdown: '今天休息，好好放松吧～' }
+  const offwork = last.end
+  let started = false
+  for (const [i, slot] of day.entries()) {
+    if (!slot.enabled) continue
+    if (now < minutes(slot.start)) {
+      const label = started ? (i === 2 ? '距晚班' : '距下午上班') : '距上班'
+      return { off: true, offwork, countdown: label + ' 还有 ' + spanText(minutes(slot.start) - now) }
+    }
+    if (now < minutes(slot.end)) {
+      const label = endLabel(day, i)
+      return { off: false, offwork, countdown: '距' + label + ' 还有 ' + spanText(minutes(slot.end) - now) }
+    }
+    started = true
+  }
+  return { off: true, offwork, countdown: '今天已经下班啦，早点休息~' }
+}
+
 /**
  * 气泡时间信息。offworkText 非法时回落到 17:30。
  * @param {Date} now
  * @param {string} offworkText 'HH:MM'
+ * @param {object} [schedule] 已归一化的每周作息
  */
-export function clockInfo(now, offworkText) {
+export function clockInfo(now, offworkText, schedule) {
   var d = now instanceof Date ? now : new Date()
   var off = parseOffwork(offworkText)
   if (off === null) off = parseOffwork(OFFWORK_DEFAULT)
@@ -65,6 +87,7 @@ export function clockInfo(now, offworkText) {
     off: left <= 0,
     countdown: left > 0 ? '距下班 还有 ' + spanText(left) : '今天已经下班啦，早点休息~',
   }
+  if (schedule?.enabled) Object.assign(info, scheduleInfo(schedule.days[weekday(d)], cur))
   return info
 }
 

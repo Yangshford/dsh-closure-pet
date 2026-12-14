@@ -4,6 +4,7 @@
 import { PREFIX, SIZE_MIN, SIZE_MAX, BUBBLE_SCALE_MIN, BUBBLE_SCALE_MAX, SNAP_STRENGTH_MIN, SNAP_STRENGTH_MAX } from '../core/env.js'
 import { HAPPY_CHANCE } from '../anim/library.js'
 import { normalizePlateMetrics } from '../shared/protocol.js'
+import { normalizeSchedule, OFFWORK_RE } from '../shared/work-schedule.js'
 
 export function createState(deps) {
   var runtime = deps.runtime
@@ -43,6 +44,9 @@ export function createState(deps) {
     var prev = lastState
     lastState = s
     runtime.setSnapshot(s)
+    // 桌面副窗的本地服务在 /state 中同步 DSH 设置页改动。
+    if (s.config?.workSchedule) settings.workSchedule = normalizeSchedule(s.config.workSchedule, settings.workSchedule)
+    if (typeof s.config?.offwork === 'string' && OFFWORK_RE.test(s.config.offwork)) settings.offwork = s.config.offwork
 
     if (showApproval) {
       var approvals = Array.isArray(s.pendingApprovals) ? s.pendingApprovals : []
@@ -147,7 +151,8 @@ export function createState(deps) {
         if (typeof s.platePositionLocked === 'boolean') settings.platePositionLocked = s.platePositionLocked
         if (Array.isArray(s.plateMetrics)) settings.plateMetrics = normalizePlateMetrics(s.plateMetrics)
         if (typeof s.bubbleClock === 'boolean') settings.bubbleClock = s.bubbleClock
-        if (typeof s.offwork === 'string' && /^([01]\d|2[0-3]):([0-5]\d)$/.test(s.offwork)) settings.offwork = s.offwork
+        if (typeof s.offwork === 'string' && OFFWORK_RE.test(s.offwork)) settings.offwork = s.offwork
+        settings.workSchedule = normalizeSchedule(s.workSchedule)
         if (s.dialogues && typeof s.dialogues === 'object') settings.dialogues = s.dialogues
         settings.hostLoaded = true
         layout()

@@ -39,6 +39,7 @@ export function saveSettings(immediate) {
       plateMetrics: settings.plateMetrics,
       bubbleClock: settings.bubbleClock !== false,
       offwork: settings.offwork || '17:30',
+      workSchedule: settings.workSchedule,
       dialogues: settings.dialogues || {},
     }))
   } catch (err) {}
@@ -66,6 +67,7 @@ export function saveSettings(immediate) {
         payload.plateMetrics = settings.plateMetrics
         payload.bubbleClock = settings.bubbleClock !== false
         payload.offwork = settings.offwork || '17:30'
+        // 每周作息只由设置页单独 PUT，避免副窗或右键面板回写过期排班。
         payload.dialogues = settings.dialogues || {}
       }
       fetch(PREFIX + '/config', {

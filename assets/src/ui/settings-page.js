@@ -4,6 +4,7 @@
 import DEFAULT_DIALOGUES from '../config/dialogues.json' with { type: 'json' }
 import { PREFIX } from '../core/env.js'
 import { SETTINGS_DEFAULTS } from '../shared/protocol.js'
+import { makeScheduleEditor } from './schedule-editor.js'
 
 const STATE_GROUPS = [
   ['idle', '闲时随机'],
@@ -31,6 +32,7 @@ const INTERACT_GROUPS = [
 
 export function makeSettingsSection(React) {
   const h = React.createElement
+  const ScheduleEditor = makeScheduleEditor(React)
 
   function Field(props) {
     return h('label', { style: { display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0' } },
@@ -51,18 +53,6 @@ export function makeSettingsSection(React) {
         type: 'checkbox', checked: !!props.value,
         onChange: (e) => props.onChange(e.target.checked),
         style: { width: 16, height: 16, cursor: 'pointer' },
-      }),
-      props.hint ? h('span', { style: { fontSize: 12, opacity: 0.65 } }, props.hint) : null,
-    )
-  }
-
-  function TimeField(props) {
-    return h('label', { style: { display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0' } },
-      h('span', { style: { width: 150, color: 'var(--dsh-text-2, #666)' } }, props.label),
-      h('input', {
-        type: 'time', value: props.value,
-        onChange: (e) => props.onChange(e.target.value),
-        style: { width: 140, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--dsh-border, #ccc)', background: 'transparent', color: 'inherit' },
       }),
       props.hint ? h('span', { style: { fontSize: 12, opacity: 0.65 } }, props.hint) : null,
     )
@@ -222,12 +212,7 @@ export function makeSettingsSection(React) {
         onChange: (v) => patch({ bubbleClock: v }),
         hint: '日期、星期、当前时间与距下班还有多久；关掉后退回余额账单',
       }),
-      h(TimeField, {
-        label: '下班时间',
-        value: settings.offwork || '17:30',
-        onChange: (v) => patch({ offwork: /^([01]\d|2[0-3]):([0-5]\d)$/.test(v) ? v : '17:30' }),
-        hint: '用于倒计时',
-      }),
+      h(ScheduleEditor, { settings, patch }),
 
       h(Field, {
         label: '余额不足阈值', value: settings.lowThreshold === undefined ? SETTINGS_DEFAULTS.lowThreshold : settings.lowThreshold,

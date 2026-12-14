@@ -31,6 +31,7 @@ import {
 } from './core/env.js'
 import { settings, saveSettings } from './core/settings.js'
 import { normalizePlateMetrics } from './shared/protocol.js'
+import { normalizeSchedule } from './shared/work-schedule.js'
 import { HIT_MASK_W, HIT_MASK_H, HIT_GROW, HIT_FORMS, buildHitMask, maskHit } from './render/hit-test.js'
 import { ANIMATION_NAMES, CLIPS } from './anim/library.js'
 import { createAudio } from './audio.js'
@@ -461,6 +462,7 @@ export function startPet(mountContainer, getPendingInteractions) {
             plate: settings.plate, platePosition: settings.platePosition, platePositionLocked: settings.platePositionLocked,
             plateMetrics: settings.plateMetrics.slice(),
             offwork: settings.offwork || '17:30',
+            workSchedule: normalizeSchedule(settings.workSchedule),
             bubbleClock: settings.bubbleClock !== false,
             dialogues: settings.dialogues || {},
           }
@@ -496,6 +498,7 @@ export function startPet(mountContainer, getPendingInteractions) {
             if (typeof patch.platePositionLocked === 'boolean') settings.platePositionLocked = patch.platePositionLocked
             if (Array.isArray(patch.plateMetrics)) settings.plateMetrics = normalizePlateMetrics(patch.plateMetrics)
             if (typeof patch.offwork === 'string') settings.offwork = patch.offwork
+            if (patch.workSchedule) settings.workSchedule = normalizeSchedule(patch.workSchedule, settings.workSchedule)
             if (typeof patch.bubbleClock === 'boolean') settings.bubbleClock = patch.bubbleClock
             if (patch.idleChatterMinutes !== undefined || patch.idleChatterChance !== undefined) {
               runtime.setIdleChatterConfig(settings.idleChatterMinutes, settings.idleChatterChance)
