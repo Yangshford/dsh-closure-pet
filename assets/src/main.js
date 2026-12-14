@@ -189,6 +189,30 @@ export function startPet(mountContainer, getPendingInteractions) {
     if (plateApi) plateApi.start()
   }
 
+  // 启用开关：关掉后隐藏宿主并停掉动画/挂牌，只保留低频状态轮询以便随时恢复。
+  function applyEnabled() {
+    var on = settings.enabled !== false
+    if (on) {
+      host.style.display = ''
+      host.style.opacity = '1'
+      window.__dshClosurePet.phase = 'running'
+      applyOpacity()
+      try { resumeAnimation() } catch (err) {}
+      try { if (plateApi) plateApi.start() } catch (err) {}
+      startClockTimer()
+      setPollInterval(1000)
+      return
+    }
+    hideBubble()
+    stopClockTimer()
+    window.__dshClosurePet.phase = 'disabled'
+    try { stop() } catch (err) {}
+    host.style.opacity = '0'
+    host.style.display = 'none'
+    // 关掉后仍保留低频轮询，便于随时打开；不主动多发一次请求
+    setPollInterval(5000)
+  }
+
   function stop() {
     player.pause()
     if (plateApi) plateApi.pause()
@@ -203,6 +227,7 @@ export function startPet(mountContainer, getPendingInteractions) {
   function dispose() {
     try { stop() } catch (err) {}
     if (startupTimer) { clearTimeout(startupTimer); startupTimer = 0 }
+    stopClockTimer()
     if (resizeTimer) { clearTimeout(resizeTimer); resizeTimer = 0 }
     try { if (stateApi) stateApi.dispose() } catch (err) {}
     try { if (dragApi) dragApi.dispose() } catch (err) {}
@@ -301,6 +326,20 @@ export function startPet(mountContainer, getPendingInteractions) {
   var stickerApi = null
   function showValleySticker() { if (stickerApi) stickerApi.show() }
 
+  // ————————————————————— 时间气泡 —————————————————————
+  // 常规气泡显示时间：每 60s 与每次重新弹出都把最新文案推过去。
+  var clockTimer = 0
+  function syncBubbleClock() {
+    if (bubbleApi && bubbleApi.setOffwork) bubbleApi.setOffwork()
+  }
+  function startClockTimer() {
+    if (clockTimer) return
+    clockTimer = setInterval(syncBubbleClock, 60000)
+  }
+  function stopClockTimer() {
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = 0 }
+  }
+
   // ————————————————————— P4：宿主状态轮询 —————————————————————
   // 实现在 io/state.js；实例在组合阶段创建。
   var stateApi = null
@@ -355,6 +394,7 @@ export function startPet(mountContainer, getPendingInteractions) {
   bubbleApi = createBubble({
     getState: function () { return stateApi ? stateApi.getState() : null }, pet: pet, size: size, settings: settings,
     voiceDuration: function (text) { return voice ? voice.duration(text) : 0 },
+    offwork: function () { return settings.offwork || '' },
     container: petOverlayRoot,
   })
   stickerApi = createSticker({
@@ -374,6 +414,7 @@ export function startPet(mountContainer, getPendingInteractions) {
     layout: layout, repositionForAnchor: repositionForAnchor,
     resolveFlip: resolveFlip, applyOpacity: applyOpacity,
     applyPlate: applyPlate,
+    applyEnabled: applyEnabled,
     isBubbleShown: function () { return !!(bubbleApi && bubbleApi.isShown()) },
   })
   dragApi = createDrag({
@@ -392,13 +433,15 @@ export function startPet(mountContainer, getPendingInteractions) {
       runtime.setConditions({ low: false, work: 'idle' })
       start()
       startPolling()
+      startClockTimer()
+      applyEnabled()
       loadHostConfig()
       loadDialogueConfig()
       loadSounds()
       log('启动完成', ANIMATION_NAMES.length, 'animations · size', settings.size, '· mirror', settings.mirror)
 
       window.__dshClosurePet = {
-        phase: 'running',
+        phase: settings.enabled === false ? 'disabled' : 'running',
         animations: ANIMATION_NAMES,
         play: function (name, loop) {
           runtime.fire(name)
@@ -408,6 +451,8 @@ export function startPet(mountContainer, getPendingInteractions) {
         closePanel: closePanel,
         get settings() {
           return {
+            enabled: settings.enabled !== false,
+            desktopWindow: settings.desktopWindow === true,
             mirror: settings.mirror, size: settings.size, bubble: settings.bubble,
             bubbleScale: settings.bubbleScale, bubbleTiers: settings.bubbleTiers,
             snapStrength: settings.snapStrength, opacity: settings.opacity,
@@ -415,11 +460,16 @@ export function startPet(mountContainer, getPendingInteractions) {
             idleChatterMinutes: settings.idleChatterMinutes, idleChatterChance: settings.idleChatterChance,
             plate: settings.plate, platePosition: settings.platePosition, platePositionLocked: settings.platePositionLocked,
             plateMetrics: settings.plateMetrics.slice(),
+            offwork: settings.offwork || '17:30',
+            bubbleClock: settings.bubbleClock !== false,
             dialogues: settings.dialogues || {},
           }
         },
         setSettings: function (patch, persist) {
           if (patch) {
+            if (typeof patch.enabled === 'boolean') settings.enabled = patch.enabled
+            // desktopWindow 仅同步本地状态；副窗进程由 /desktop/start|stop 独立管理，不与 enabled 联动。
+            if (typeof patch.desktopWindow === 'boolean') settings.desktopWindow = patch.desktopWindow
             if (patch.mirror) settings.mirror = patch.mirror
             if (patch.size) settings.size = Number(patch.size)
             if (typeof patch.bubble === 'boolean') settings.bubble = patch.bubble
@@ -445,12 +495,14 @@ export function startPet(mountContainer, getPendingInteractions) {
             if (patch.platePosition === 'top' || patch.platePosition === 'bottom') settings.platePosition = patch.platePosition
             if (typeof patch.platePositionLocked === 'boolean') settings.platePositionLocked = patch.platePositionLocked
             if (Array.isArray(patch.plateMetrics)) settings.plateMetrics = normalizePlateMetrics(patch.plateMetrics)
+            if (typeof patch.offwork === 'string') settings.offwork = patch.offwork
+            if (typeof patch.bubbleClock === 'boolean') settings.bubbleClock = patch.bubbleClock
             if (patch.idleChatterMinutes !== undefined || patch.idleChatterChance !== undefined) {
               runtime.setIdleChatterConfig(settings.idleChatterMinutes, settings.idleChatterChance)
             }
             if (patch.dialogues && typeof patch.dialogues === 'object') settings.dialogues = patch.dialogues
           }
-          saveSettings(persist !== false); layout(); repositionForAnchor(); resolveFlip(); applyOpacity()
+          saveSettings(persist !== false); layout(); repositionForAnchor(); resolveFlip(); applyOpacity(); applyEnabled()
           if (bubbleApi && bubbleApi.isShown()) refreshBubble()
           if (!settings.bubble) hideBubble()
           applyPlate()

@@ -196,6 +196,27 @@ export function createPanel(deps) {
     syncBubbleBtn()
     bubbleRow.appendChild(bubbleBtn)
 
+    // 气泡内容：日程（时间/倒计时）或账单
+    var clockRow = row('气泡内容')
+    var clockBtn = document.createElement('button')
+    clockBtn.style.cssText = 'padding:3px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.18);' +
+      'background:rgba(255,255,255,.06);color:#dfe4f0;font:inherit;cursor:pointer'
+    function syncClockBtn() {
+      var on = settings.bubbleClock !== false
+      clockBtn.textContent = on ? '日程' : '账单'
+      clockBtn.style.background = on ? 'rgba(125,134,255,.85)' : 'rgba(255,255,255,.06)'
+      clockBtn.style.color = on ? '#fff' : '#dfe4f0'
+    }
+    clockBtn.addEventListener('click', function () {
+      settings.bubbleClock = settings.bubbleClock === false
+      syncClockBtn()
+      saveSettings(true)
+      
+      if (typeof refreshBubble === 'function' && settings.bubble) refreshBubble()
+    })
+    syncClockBtn()
+    clockRow.appendChild(clockBtn)
+
     // 透明度
     var opaRow = row('透明度')
     var opaWrap = document.createElement('span')

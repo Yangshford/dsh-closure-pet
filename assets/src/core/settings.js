@@ -23,6 +23,7 @@ var saveTimer = 0
 export function saveSettings(immediate) {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      enabled: settings.enabled !== false,
       mirror: settings.mirror, size: settings.size,
       bubble: settings.bubble, bubbleScale: settings.bubbleScale, bubbleTiers: settings.bubbleTiers,
       snapStrength: settings.snapStrength,
@@ -36,6 +37,8 @@ export function saveSettings(immediate) {
       platePosition: settings.platePosition,
       platePositionLocked: settings.platePositionLocked,
       plateMetrics: settings.plateMetrics,
+      bubbleClock: settings.bubbleClock !== false,
+      offwork: settings.offwork || '17:30',
       dialogues: settings.dialogues || {},
     }))
   } catch (err) {}
@@ -44,6 +47,7 @@ export function saveSettings(immediate) {
   var push = function () {
     try {
       var payload = {
+        enabled: settings.enabled !== false,
         mirror: settings.mirror, size: settings.size,
         bubble: settings.bubble, bubbleScale: settings.bubbleScale, bubbleTiers: settings.bubbleTiers,
         snapStrength: settings.snapStrength,
@@ -60,6 +64,8 @@ export function saveSettings(immediate) {
         payload.platePosition = settings.platePosition
         payload.platePositionLocked = settings.platePositionLocked
         payload.plateMetrics = settings.plateMetrics
+        payload.bubbleClock = settings.bubbleClock !== false
+        payload.offwork = settings.offwork || '17:30'
         payload.dialogues = settings.dialogues || {}
       }
       fetch(PREFIX + '/config', {

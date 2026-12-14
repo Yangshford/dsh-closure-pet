@@ -50,6 +50,9 @@ export function normalizePlateMetrics(metrics) {
 
 // 设置页低频项
 export const LOW_THRESHOLD_DEFAULT = 10
+// 气泡倒计时默认下班时间
+export const OFFWORK_DEFAULT = '17:30'
+export const OFFWORK_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
 export const IDLE_CHATTER_MINUTES_DEFAULT = 10
 export const IDLE_CHATTER_CHANCE_DEFAULT = 0.5
 export const DIALOGUE_KEYS = [
@@ -76,6 +79,8 @@ export function normalizeDialogues(raw) {
 }
 
 export const SETTINGS_DEFAULTS = Object.freeze({
+  enabled: true,
+  desktopWindow: false,
   mirror: 'auto',
   size: 1,
   bubble: true,
@@ -99,6 +104,10 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   platePosition: 'bottom',
   platePositionLocked: false,
   plateMetrics: DEFAULT_PLATE_METRICS,
+  // 常规气泡：时间/日期/距下班倒计时 + 一句台词；关掉后退回余额账单
+  bubbleClock: true,
+  // 下班时间 'HH:MM'，用来算倒计时
+  offwork: OFFWORK_DEFAULT,
   dialogues: {},
 })
 
@@ -113,6 +122,8 @@ export function normalizeSettings(raw, base) {
   const size = Number(raw.size)
   if (Number.isFinite(size)) out.size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size))
   if (typeof raw.bubble === 'boolean') out.bubble = raw.bubble
+  if (typeof raw.enabled === 'boolean') out.enabled = raw.enabled
+  if (typeof raw.desktopWindow === 'boolean') out.desktopWindow = raw.desktopWindow
   const bubbleScale = Number(raw.bubbleScale)
   if (Number.isFinite(bubbleScale)) {
     out.bubbleScale = Math.min(BUBBLE_SCALE_MAX, Math.max(BUBBLE_SCALE_MIN, bubbleScale))
@@ -141,6 +152,8 @@ export function normalizeSettings(raw, base) {
   if (raw.platePosition === 'top' || raw.platePosition === 'bottom') out.platePosition = raw.platePosition
   if (typeof raw.platePositionLocked === 'boolean') out.platePositionLocked = raw.platePositionLocked
   if (Array.isArray(raw.plateMetrics)) out.plateMetrics = normalizePlateMetrics(raw.plateMetrics)
+  if (typeof raw.bubbleClock === 'boolean') out.bubbleClock = raw.bubbleClock
+  if (raw.offwork !== undefined && OFFWORK_RE.test(String(raw.offwork))) out.offwork = String(raw.offwork)
   if (raw.dialogues && typeof raw.dialogues === 'object') {
     out.dialogues = { ...normalizeDialogues(out.dialogues), ...normalizeDialogues(raw.dialogues) }
   }

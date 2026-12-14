@@ -5,6 +5,7 @@
 // 依赖注入：getState() 读 /state、pet、size()、settings。
 
 import { PREFIX } from '../core/env.js'
+import { clockInfo, nextQuote } from './clocktext.js'
 
 const FILE_ACTIONS = new Map([
   ['read', '读取'],
@@ -109,6 +110,8 @@ export function createBubble(deps) {
   var bubbleEventUntil = 0
   var bubbleDialogText = ''
   var bubbleDialogUntil = 0
+  // 常规气泡里的那句台词：只在没有事件/对话/审核时刷新，避免每秒乱跳
+  var bubbleQuote = ''
   var bubbleMode = 'info'   // 'event'（事件反馈，过期即收）| 'info'（点击查看，常驻 5.2s）
 
   function ensureFont() {
@@ -418,13 +421,32 @@ export function createBubble(deps) {
     }
     // 点击交互：复用完整信息气泡，对话放最后一行、常规字重，金额前加“余额”
     if (bubbleDialogText && Date.now() < bubbleDialogUntil) {
+      var dialogRow = { text: bubbleDialogText, size: BUBBLE_SIZE, bold: false, color: '#c0392b' }
+      if (settings.bubbleClock !== false) {
+        var clockRows = clockLines()
+        if (clockRows.length) clockRows[clockRows.length - 1] = dialogRow
+        return clockRows
+      }
       var info = infoLines()
       if (info.length && info[0].bold && info[0].size >= BUBBLE_SIZE_MID) {
         info[0] = { text: '余额 ' + info[0].text, size: info[0].size, bold: info[0].bold }
       }
-      return info.concat([{ text: bubbleDialogText, size: BUBBLE_SIZE, bold: false }])
+      return info.concat([dialogRow])
     }
+    if (settings.bubbleClock !== false) return clockLines()
     return infoLines()
+  }
+
+  // 常规气泡（3.3 起）：时间 / 日期星期 / 距下班倒计时 / 阿米娅台词
+  function clockLines() {
+    var info = clockInfo(new Date(), deps.offwork ? deps.offwork() : '')
+    if (!bubbleQuote) bubbleQuote = nextQuote()
+    return [
+      { text: info.time, size: BUBBLE_SIZE_BIG, bold: true },
+      { text: info.date, size: BUBBLE_SIZE },
+      { text: info.countdown, size: BUBBLE_SIZE, color: info.off ? '#2f855a' : '#6b7280' },
+      { text: bubbleQuote, size: BUBBLE_SIZE, color: '#c0392b' },
+    ]
   }
 
   function infoLines() {
@@ -582,6 +604,8 @@ export function createBubble(deps) {
     var wasVisible = bubbleShown
     bubbleDialogText = ''
     bubbleDialogUntil = 0
+    // 每次重新弹出（含点击=无参调用）就换一句台词
+    bubbleQuote = nextQuote()
     var ms = eventDuration(eventText, eventMs)
     if (Array.isArray(eventText)) {
       bubbleEventRows = eventText
@@ -717,5 +741,10 @@ export function createBubble(deps) {
     bubbleSvg = null
   }
 
-  return { show: showBubble, dialog: showDialog, approval: showApproval, extend: extendDuration, refresh: refreshBubble, follow: followBubble, hide: hideBubble, dispose: dispose, isShown: function () { return bubbleShown } }
+  function setOffwork() {
+    bubbleQuote = nextQuote()
+    if (bubbleShown) refreshBubble()
+  }
+
+  return { show: showBubble, dialog: showDialog, approval: showApproval, setOffwork: setOffwork, extend: extendDuration, refresh: refreshBubble, follow: followBubble, hide: hideBubble, dispose: dispose, isShown: function () { return bubbleShown } }
 }

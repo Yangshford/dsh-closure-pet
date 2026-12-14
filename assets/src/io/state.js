@@ -126,6 +126,8 @@ export function createState(deps) {
         if (!s) return
         if (s.mirror === 'auto' || s.mirror === 'always' || s.mirror === 'never') settings.mirror = s.mirror
         if (isFinite(Number(s.size))) settings.size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, Number(s.size)))
+        if (typeof s.enabled === 'boolean') settings.enabled = s.enabled
+        if (typeof s.desktopWindow === 'boolean') settings.desktopWindow = s.desktopWindow
         if (typeof s.bubble === 'boolean') settings.bubble = s.bubble
         if (isFinite(Number(s.bubbleScale))) settings.bubbleScale = Math.min(BUBBLE_SCALE_MAX, Math.max(BUBBLE_SCALE_MIN, Number(s.bubbleScale)))
         if (typeof s.bubbleTiers === 'boolean') settings.bubbleTiers = s.bubbleTiers
@@ -144,6 +146,8 @@ export function createState(deps) {
         if (s.platePosition === 'top' || s.platePosition === 'bottom') settings.platePosition = s.platePosition
         if (typeof s.platePositionLocked === 'boolean') settings.platePositionLocked = s.platePositionLocked
         if (Array.isArray(s.plateMetrics)) settings.plateMetrics = normalizePlateMetrics(s.plateMetrics)
+        if (typeof s.bubbleClock === 'boolean') settings.bubbleClock = s.bubbleClock
+        if (typeof s.offwork === 'string' && /^([01]\d|2[0-3]):([0-5]\d)$/.test(s.offwork)) settings.offwork = s.offwork
         if (s.dialogues && typeof s.dialogues === 'object') settings.dialogues = s.dialogues
         settings.hostLoaded = true
         layout()
@@ -152,6 +156,7 @@ export function createState(deps) {
         applyOpacity()
         if (applyPlate) applyPlate()
         if (isBubbleShown()) refreshBubble()
+        if (deps.applyEnabled) deps.applyEnabled()
         saveSettings(true)
       })
       .catch(function () {})
