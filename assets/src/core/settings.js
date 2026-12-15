@@ -34,6 +34,8 @@ export function saveSettings(immediate) {
       idleChatterMinutes: settings.idleChatterMinutes,
       idleChatterChance: settings.idleChatterChance,
       plate: settings.plate,
+      schedulePlate: settings.schedulePlate,
+      pomodoroPlate: settings.pomodoroPlate,
       platePosition: settings.platePosition,
       platePositionLocked: settings.platePositionLocked,
       plateMetrics: settings.plateMetrics,
@@ -62,6 +64,8 @@ export function saveSettings(immediate) {
         payload.idleChatterMinutes = settings.idleChatterMinutes
         payload.idleChatterChance = settings.idleChatterChance
         payload.plate = settings.plate
+        payload.schedulePlate = settings.schedulePlate
+        payload.pomodoroPlate = settings.pomodoroPlate
         payload.platePosition = settings.platePosition
         payload.platePositionLocked = settings.platePositionLocked
         payload.plateMetrics = settings.plateMetrics

@@ -48,6 +48,12 @@ export function spanText(minutes) {
   return pad2(hours) + ' 时 ' + pad2(mins) + ' 分'
 }
 
+// 日程气泡和常驻挂牌共用同一个目标，分别按分钟和秒排版。
+function until(label, target, now, off) {
+  const remaining = minutes(target) - now
+  return { off, label, target, remaining, countdown: label + ' 还有 ' + spanText(remaining) }
+}
+
 function scheduleInfo(day, now) {
   const last = day.filter(slot => slot.enabled).at(-1)
   if (!last) return { off: true, offwork: '', countdown: '今天休息，好好放松吧～' }
@@ -57,11 +63,11 @@ function scheduleInfo(day, now) {
     if (!slot.enabled) continue
     if (now < minutes(slot.start)) {
       const label = started ? (i === 2 ? '距晚班' : '距下午上班') : '距上班'
-      return { off: true, offwork, countdown: label + ' 还有 ' + spanText(minutes(slot.start) - now) }
+      return { offwork, ...until(label, slot.start, now, true) }
     }
     if (now < minutes(slot.end)) {
       const label = endLabel(day, i)
-      return { off: false, offwork, countdown: '距' + label + ' 还有 ' + spanText(minutes(slot.end) - now) }
+      return { offwork, ...until('距' + label, slot.end, now, false) }
     }
     started = true
   }
@@ -79,15 +85,15 @@ export function clockInfo(now, offworkText, schedule) {
   var off = parseOffwork(offworkText)
   if (off === null) off = parseOffwork(OFFWORK_DEFAULT)
   var cur = d.getHours() * 60 + d.getMinutes()
-  var left = off - cur
+  const offwork = pad2(Math.floor(off / 60)) + ':' + pad2(off % 60)
+  const status = schedule?.enabled ? scheduleInfo(schedule.days[weekday(d)], cur)
+    : off > cur ? { offwork, ...until('距下班', offwork, cur, false) }
+    : { offwork, off: true, countdown: '今天已经下班啦，早点休息~' }
   var info = {
     time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()),
     date: (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEKDAYS[d.getDay()],
-    offwork: pad2(Math.floor(off / 60)) + ':' + pad2(off % 60),
-    off: left <= 0,
-    countdown: left > 0 ? '距下班 还有 ' + spanText(left) : '今天已经下班啦，早点休息~',
+    ...status,
   }
-  if (schedule?.enabled) Object.assign(info, scheduleInfo(schedule.days[weekday(d)], cur))
   return info
 }
 

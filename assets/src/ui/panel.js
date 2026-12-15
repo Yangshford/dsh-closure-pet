@@ -386,8 +386,10 @@ export function createPanel(deps) {
       toggleRow.appendChild(button)
       return sync
     }
+    var syncSchedule = plateToggle('日程挂牌', 'schedulePlate')
+    var syncPomodoro = plateToggle('番茄钟挂牌', 'pomodoroPlate')
     var syncPlateBtn = plateToggle('硬件挂牌', 'plate')
-    var metricsRow = row('挂牌内容')
+    var metricsRow = row('硬件指标')
     var metricsButton = document.createElement('button')
     metricsButton.type = 'button'
     metricsButton.textContent = '选择'
@@ -452,6 +454,8 @@ export function createPanel(deps) {
       syncVoiceLang: syncVoiceLang,
       syncVoiceVolume: syncVoiceVolume,
       syncPlateBtn: syncPlateBtn,
+      syncSchedule: syncSchedule,
+      syncPomodoro: syncPomodoro,
       syncPlatePosition: syncPlatePosition,
       syncPlatePositionLocked: syncPlatePositionLocked,
       slider: slider,
@@ -479,6 +483,8 @@ export function createPanel(deps) {
       panelApi.syncVoiceLang()
       panelApi.syncVoiceVolume()
       panelApi.syncPlateBtn()
+      panelApi.syncSchedule()
+      panelApi.syncPomodoro()
       panelApi.syncPlatePosition()
       panelApi.syncPlatePositionLocked()
     }

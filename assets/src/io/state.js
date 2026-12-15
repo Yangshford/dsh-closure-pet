@@ -147,6 +147,8 @@ export function createState(deps) {
         else if (isFinite(Number(s.idleChatterMs))) settings.idleChatterMinutes = Math.min(1440, Math.max(0, Number(s.idleChatterMs) / 60000))
         if (isFinite(Number(s.idleChatterChance))) settings.idleChatterChance = Math.min(1, Math.max(0, Number(s.idleChatterChance)))
         if (typeof s.plate === 'boolean') settings.plate = s.plate
+        if (typeof s.schedulePlate === 'boolean') settings.schedulePlate = s.schedulePlate
+        if (typeof s.pomodoroPlate === 'boolean') settings.pomodoroPlate = s.pomodoroPlate
         if (s.platePosition === 'top' || s.platePosition === 'bottom') settings.platePosition = s.platePosition
         if (typeof s.platePositionLocked === 'boolean') settings.platePositionLocked = s.platePositionLocked
         if (Array.isArray(s.plateMetrics)) settings.plateMetrics = normalizePlateMetrics(s.plateMetrics)

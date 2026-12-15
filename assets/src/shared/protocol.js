@@ -101,6 +101,8 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   idleChatterChance: IDLE_CHATTER_CHANCE_DEFAULT,
   // 硬件状态挂牌：默认关闭；位置默认在桌宠下方。
   plate: false,
+  schedulePlate: true,
+  pomodoroPlate: true,
   platePosition: 'bottom',
   platePositionLocked: false,
   plateMetrics: DEFAULT_PLATE_METRICS,
@@ -150,6 +152,8 @@ export function normalizeSettings(raw, base) {
   const idleChatterChance = Number(raw.idleChatterChance)
   if (Number.isFinite(idleChatterChance)) out.idleChatterChance = Math.min(1, Math.max(0, idleChatterChance))
   if (typeof raw.plate === 'boolean') out.plate = raw.plate
+  if (typeof raw.schedulePlate === 'boolean') out.schedulePlate = raw.schedulePlate
+  if (typeof raw.pomodoroPlate === 'boolean') out.pomodoroPlate = raw.pomodoroPlate
   if (raw.platePosition === 'top' || raw.platePosition === 'bottom') out.platePosition = raw.platePosition
   if (typeof raw.platePositionLocked === 'boolean') out.platePositionLocked = raw.platePositionLocked
   if (Array.isArray(raw.plateMetrics)) out.plateMetrics = normalizePlateMetrics(raw.plateMetrics)

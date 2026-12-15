@@ -386,6 +386,7 @@ export function startPet(mountContainer, getPendingInteractions) {
   const pomodoro = createPomodoro({
     render: view => {
       if (panelUi?.isOpen()) panelUi.updatePomodoro(view)
+      plateApi?.updatePomodoro(view)
     },
     alarm: message => {
       if (settings.enabled === false) return
@@ -407,6 +408,7 @@ export function startPet(mountContainer, getPendingInteractions) {
   var petOverlayRoot = host.parentNode || document.body
   bubbleApi = createBubble({
     pomodoro,
+    plateHeight: side => plateApi?.occupiedHeight(side) || 0,
     getState: function () { return stateApi ? stateApi.getState() : null }, pet: pet, size: size, settings: settings,
     voiceDuration: function (text) { return voice ? voice.duration(text) : 0 },
     offwork: function () { return settings.offwork || '' },
@@ -416,6 +418,12 @@ export function startPet(mountContainer, getPendingInteractions) {
     getState: function () { return stateApi ? stateApi.getState() : null }, pet: pet, size: size, settings: settings,
   })
   plateApi = createPlate({
+    pomodoro,
+    togglePomodoro() {
+      audioEnsure()
+      loadSounds()
+      pomodoro.toggle()
+    },
     settings: settings, pet: pet, size: size, host: host, container: petOverlayRoot,
     constrainPet: constrainPetForPlate,
     onSample: function (sample) { panelUi.updatePlateMetrics(sample) },
@@ -476,6 +484,7 @@ export function startPet(mountContainer, getPendingInteractions) {
             idleChatterMinutes: settings.idleChatterMinutes, idleChatterChance: settings.idleChatterChance,
             plate: settings.plate, platePosition: settings.platePosition, platePositionLocked: settings.platePositionLocked,
             plateMetrics: settings.plateMetrics.slice(),
+            schedulePlate: settings.schedulePlate, pomodoroPlate: settings.pomodoroPlate,
             offwork: settings.offwork || '17:30',
             workSchedule: normalizeSchedule(settings.workSchedule),
             bubbleClock: settings.bubbleClock !== false,
@@ -509,6 +518,8 @@ export function startPet(mountContainer, getPendingInteractions) {
             if (patch.idleChatterMinutes !== undefined) settings.idleChatterMinutes = Math.max(0, Number(patch.idleChatterMinutes))
             if (patch.idleChatterChance !== undefined) settings.idleChatterChance = Math.min(1, Math.max(0, Number(patch.idleChatterChance)))
             if (typeof patch.plate === 'boolean') settings.plate = patch.plate
+            if (typeof patch.schedulePlate === 'boolean') settings.schedulePlate = patch.schedulePlate
+            if (typeof patch.pomodoroPlate === 'boolean') settings.pomodoroPlate = patch.pomodoroPlate
             if (patch.platePosition === 'top' || patch.platePosition === 'bottom') settings.platePosition = patch.platePosition
             if (typeof patch.platePositionLocked === 'boolean') settings.platePositionLocked = patch.platePositionLocked
             if (Array.isArray(patch.plateMetrics)) settings.plateMetrics = normalizePlateMetrics(patch.plateMetrics)

@@ -507,14 +507,12 @@ export function createBubble(deps) {
     var ratio = centerX < window.innerWidth / 2 ? 0.32 : 0.68
     var left = Math.round(centerX - bubbleW * ratio)
     left = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - bubbleW - 8))
-    var top = Math.round(pet.pos.y - bubbleH - 2)
-    var below = top < 8
-    var belowTop = Math.round(pet.pos.y + s.h + 2)
+    var aboveEdge = pet.pos.y - (deps.plateHeight?.('top') || 0)
+    var belowTop = Math.round(pet.pos.y + s.h + 2 + (deps.plateHeight?.('bottom') || 0))
+    var top = Math.round(aboveEdge - bubbleH - 2)
+    var below = top < 8 && window.innerHeight - belowTop > aboveEdge
     if (below) top = belowTop
-    if (approval && top + bubbleH > window.innerHeight - 8) {
-      below = window.innerHeight - belowTop > pet.pos.y
-      top = Math.min(Math.max(8, top), Math.max(8, window.innerHeight - bubbleH - 8))
-    }
+    top = Math.min(Math.max(8, top), Math.max(8, window.innerHeight - bubbleH - 8))
     bubbleEl.style.left = left + 'px'
     bubbleEl.style.top = top + 'px'
     // 弹出动画的轴心：在桌宠上方时用底边，翻到下方时用顶边
