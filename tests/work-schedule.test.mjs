@@ -88,7 +88,7 @@ test('从宿主恢复排班，桌面副窗跟随新设置，其他状态更新�
   assert.deepEqual(settings.workSchedule, updated)
 })
 
-test('设置页按星期编辑、拦截重叠并仅复制到选中日期', () => {
+function editorFixture() {
   const settings = { offwork: '18:15' }
   const hooks = []
   let cursor
@@ -111,13 +111,40 @@ test('设置页按星期编辑、拦截重叠并仅复制到选中日期', () =>
     return walk(tree)
   }
   const click = label => find('button', label).props.onClick()
+  const change = (label, value) => find('select', label).props.onChange({ target: { value } })
+  return { settings, find, click, change }
+}
+
+test('统一下班时间、每周起止时间和气泡始终按 24 小时制显示', () => {
+  const { settings, find, click, change } = editorFixture()
+  const values = label => find('select', label).children.flat().map(option => option.props.value)
+  assert.deepEqual(values('每天的下班时间小时'), Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')))
+  assert.equal(values('每天的下班时间分钟').length, 60)
+  change('每天的下班时间小时', '00')
+  assert.equal(settings.offwork, '00:15')
+  change('每天的下班时间小时', '23')
+  change('每天的下班时间分钟', '59')
+  assert.equal(settings.offwork, '23:59')
+  click('按星期设置')
+  click('周一')
+  assert.equal(find('select', '下午结束小时').props.value, '23')
+  assert.equal(find('select', '晚上开始小时').props.disabled, true)
+  change('上午开始小时', '00')
+  assert.equal(settings.workSchedule.days[0][0].start, '00:00')
+  for (const hour of [0, 12, 18, 23]) {
+    assert.equal(clockInfo(at(0, hour, 5), settings.offwork, settings.workSchedule).time, String(hour).padStart(2, '0') + ':05')
+  }
+})
+
+test('设置页按星期编辑、拦截重叠并仅复制到选中日期', () => {
+  const { settings, find, click, change } = editorFixture()
   click('按星期设置')
   click('周三')
-  const change = value => find('input', '下午开始').props.onChange({ target: { value } })
-  change('11:15')
+  change('下午开始小时', '11')
+  change('下午开始分钟', '15')
   assert.equal(settings.workSchedule.days[2][1].start, '14:00')
   assert.ok(find('button', '复制到其他天').props.disabled)
-  change('13:15')
+  change('下午开始小时', '13')
   click('复制到其他天')
   find('label', '周五').children[0].props.onChange({ target: { checked: true } })
   click('确认复制')

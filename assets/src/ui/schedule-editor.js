@@ -1,4 +1,4 @@
-import { WEEKDAYS, PERIODS, weekday, dayError, minutes, endLabel, initialSchedule, OFFWORK_RE, OFFWORK_DEFAULT } from '../shared/work-schedule.js'
+import { WEEKDAYS, PERIODS, weekday, dayError, minutes, endLabel, initialSchedule, OFFWORK_DEFAULT } from '../shared/work-schedule.js'
 
 const styles = `
 .cl-week {
@@ -20,7 +20,7 @@ const styles = `
 .cl-week .cw-mode button[aria-pressed=true], .cl-week button.cw-primary { background: var(--accent); color: white; box-shadow: none; }
 .cl-week .cw-mode button[aria-pressed=true]:hover, .cl-week button.cw-primary:hover:not(:disabled) { background: #5853bd; }
 .cl-week .cw-single { margin-top: 12px; }
-.cl-week .cw-single input[type=time] { width: 140px; }
+.cl-week .cw-single .cw-clock { width: 140px; }
 .cl-week .cw-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; margin: 16px 0 12px; }
 .cl-week .cw-days button { padding: 8px 0; display: grid; justify-items: center; gap: 5px; font-weight: 500; }
 .cl-week .cw-days span { font-size: 11px; opacity: .7; font-weight: normal; }
@@ -29,8 +29,14 @@ const styles = `
 .cl-week .cw-slot label { display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 500; }
 .cl-week input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
 .cl-week .cw-times { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
-.cl-week input[type=time] { width: 100%; min-width: 0; padding: 6px 8px; box-sizing: border-box; font-size: 14px; }
-.cl-week .cw-times input:disabled { opacity: .45; }
+.cl-week .cw-clock { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-width: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; position: relative; }
+.cl-week .cw-clock::after { content: ''; position: absolute; right: 9px; top: 50%; width: 11px; height: 11px; transform: translateY(-50%); border: 1px solid currentColor; border-radius: 50%; background: linear-gradient(currentColor,currentColor) 5px 2px / 1px 4px no-repeat, linear-gradient(currentColor,currentColor) 5px 5px / 3px 1px no-repeat; opacity: .7; pointer-events: none; }
+.cl-week .cw-clock[aria-disabled=true] { opacity: .45; }
+.cl-week .cw-clock select { appearance: none; box-sizing: border-box; width: 100%; min-width: 0; padding: 7px 4px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; text-align: right; }
+.cl-week .cw-clock select:last-child { text-align: left; }
+.cl-week .cw-clock select:hover:enabled { background: var(--tint); }
+.cl-week .cw-clock select:disabled { cursor: default; }
+.cl-week .cw-clock option { color: CanvasText; background: Canvas; }
 .cl-week .cw-slot > small { text-align: right; }
 .cl-week .cw-foot { margin-top: 14px; }
 .cl-week .cw-error { margin: 10px 0 0; color: #e46648; }
@@ -54,6 +60,28 @@ function duration(day) {
 
 export function makeScheduleEditor(React) {
   const h = React.createElement
+  // 原生 time 控件会跟随系统区域显示 AM/PM。分开选择时、分，存储仍为 HH:MM。
+  const options = count => Array.from({ length: count }, (_, i) => {
+    const digits = String(i).padStart(2, '0')
+    return h('option', { key: digits, value: digits }, digits)
+  })
+  const hours = options(24)
+  const mins = options(60)
+  function clock(label, value, onChange, disabled = false) {
+    const [hour, minute] = value.split(':')
+    return h('div', { className: 'cw-clock', role: 'group', 'aria-label': label, 'aria-disabled': disabled },
+      h('select', {
+        'aria-label': label + '小时', value: hour, disabled,
+        onChange: e => onChange(e.target.value + ':' + minute),
+      }, hours),
+      h('span', { 'aria-hidden': true }, ':'),
+      h('select', {
+        'aria-label': label + '分钟', value: minute, disabled,
+        onChange: e => onChange(hour + ':' + e.target.value),
+      }, mins),
+    )
+  }
+
   return function ScheduleEditor({ settings, patch }) {
     const value = settings.workSchedule || initialSchedule(settings.offwork)
     const onChange = workSchedule => patch({ workSchedule })
@@ -100,11 +128,9 @@ export function makeScheduleEditor(React) {
           }, name)),
         ),
       ),
-      !value.enabled ? h('label', { className: 'cw-line cw-single' },
+      !value.enabled ? h('div', { className: 'cw-line cw-single' },
         h('small', null, '每天的下班时间'),
-        h('input', { type: 'time', value: settings.offwork || OFFWORK_DEFAULT,
-          onChange: e => { if (OFFWORK_RE.test(e.target.value)) patch({ offwork: e.target.value }) },
-        }),
+        clock('每天的下班时间', settings.offwork || OFFWORK_DEFAULT, offwork => patch({ offwork })),
       ) : h('div', null,
         h('div', { className: 'cw-days', role: 'group', 'aria-label': '选择星期' },
           WEEKDAYS.map((name, i) => h('button', {
@@ -113,10 +139,7 @@ export function makeScheduleEditor(React) {
         ),
         day.map((slot, i) => {
           const label = PERIODS[i]
-          const time = (key, title) => h('input', {
-            type: 'time', 'aria-label': label + title, value: slot[key], disabled: !slot.enabled,
-            onChange: e => edit(i, { [key]: e.target.value }),
-          })
+          const time = (key, title) => clock(label + title, slot[key], v => edit(i, { [key]: v }), !slot.enabled)
           return h('div', { className: 'cw-slot', key: index + label },
             h('label', null, h('input', {
               type: 'checkbox', checked: slot.enabled,
