@@ -220,7 +220,7 @@ export function createPanel(deps) {
       settings.bubbleClock = settings.bubbleClock === false
       syncClockBtn()
       saveSettings(true)
-      
+
       if (typeof refreshBubble === 'function' && settings.bubble) refreshBubble()
     })
     syncClockBtn()
