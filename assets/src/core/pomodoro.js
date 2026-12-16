@@ -56,7 +56,7 @@ export function createPomodoro({ alarm, render, now = Date.now }) {
 
   function tick() {
     const time = now()
-    let message = ''
+    let due = false
     if (state.until && time >= state.until) {
       if (state.phase === 'focus') {
         const day = dayKey(state.until)
@@ -65,20 +65,21 @@ export function createPomodoro({ alarm, render, now = Date.now }) {
         state.phase = state.completed % 4 ? 'short' : 'long'
         const minutes = state.durations[state.phase]
         state.until += minutes * 60000
-        message = '专注完成，博士' + PHASES[state.phase] + ' ' + minutes + ' 分钟吧！'
+        due = true
       }
       // 跨过整个休息段时只提醒一次，下一轮需手动开始。
       if (time >= state.until) {
         state.phase = 'focus'
-        message = time - state.until < 60000 ? '休息结束，博士准备好了吗？' : ''
+        due = time - state.until < 60000
         state.until = 0
       }
       save()
     }
     if (state.until && !timer) timer = setInterval(tick, 1000)
     if (!state.until && timer) stopTicker()
-    render(snapshot())
-    if (message) alarm(message)
+    const view = snapshot()
+    render(view)
+    if (due) alarm(view)
   }
 
   function toggle() {

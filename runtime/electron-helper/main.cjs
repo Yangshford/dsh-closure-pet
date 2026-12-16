@@ -1,5 +1,5 @@
 'use strict'
-const { app, BrowserWindow, screen, ipcMain } = require('electron')
+const { app, BrowserWindow, screen, ipcMain, Notification } = require('electron')
 const fs = require('node:fs')
 const C = require('./paths.cjs')
 const { startServer } = require('./server.cjs')
@@ -64,6 +64,23 @@ function createWindow(port) {
   topTimer = setInterval(keepOnTop, C.TOP_INTERVAL_MS)
   if (topTimer.unref) topTimer.unref()
 }
+
+// 只接收本窗口的计时阶段和分钟数，通知文字由主进程生成。
+ipcMain.on('pet-pomodoro', (event, phase, minutes) => {
+  if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+      event.senderFrame !== win.webContents.mainFrame ||
+      event.senderFrame.url !== 'http://127.0.0.1:' + actualPort + '/') return
+  if (!Notification.isSupported() || !['focus-complete', 'break-complete'].includes(phase)) return
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) return
+  const rest = phase === 'focus-complete'
+  try {
+    new Notification({
+      title: rest ? '番茄钟 · 专注完成' : '番茄钟 · 休息结束',
+      body: rest ? '博士，休息 ' + minutes + ' 分钟吧！' : '博士，准备好下一轮了吗？',
+      silent: true,
+    }).show()
+  } catch (e) { C.log('pomodoro notification: ' + e.message) }
+})
 
 ipcMain.on('pet-set-ignore', function (_e, v) {
   if (!win || win.isDestroyed()) return

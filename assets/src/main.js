@@ -30,6 +30,7 @@ import {
   STARTUP_DELAY, log, warn,
 } from './core/env.js'
 import { settings, saveSettings } from './core/settings.js'
+import { createPomodoroAlerts } from './core/pomodoro-alerts.js'
 import { createPomodoro } from './core/pomodoro.js'
 import { normalizePlateMetrics } from './shared/protocol.js'
 import { normalizeSchedule } from './shared/work-schedule.js'
@@ -205,6 +206,8 @@ export function startPet(mountContainer, getPendingInteractions) {
       setPollInterval(1000)
       return
     }
+    alerts.clear()
+    closePanel()
     hideBubble()
     stopClockTimer()
     window.__dshClosurePet.phase = 'disabled'
@@ -231,6 +234,7 @@ export function startPet(mountContainer, getPendingInteractions) {
     if (startupTimer) { clearTimeout(startupTimer); startupTimer = 0 }
     stopClockTimer()
     if (resizeTimer) { clearTimeout(resizeTimer); resizeTimer = 0 }
+    alerts.clear()
     pomodoro.dispose()
     try { if (stateApi) stateApi.dispose() } catch (err) {}
     try { if (dragApi) dragApi.dispose() } catch (err) {}
@@ -280,6 +284,7 @@ export function startPet(mountContainer, getPendingInteractions) {
       layout()
       repositionForAnchor()
       if (panelUi) panelUi.reposition()
+      if (bubbleApi?.isShown()) refreshBubble()
     }, 200)
   }
   window.addEventListener('resize', onResize)
@@ -388,20 +393,7 @@ export function startPet(mountContainer, getPendingInteractions) {
       if (panelUi?.isOpen()) panelUi.updatePomodoro(view)
       plateApi?.updatePomodoro(view)
     },
-    alarm: message => {
-      if (settings.enabled === false) return
-      playSound('coin')
-      showBubble(message, 7500)
-    },
-  })
-  panelUi = createPanel({
-    pomodoro,
-    settings: settings, saveSettings: saveSettings, resolveFlip: resolveFlip,
-    layout: layout, repositionForAnchor: repositionForAnchor, applyOpacity: applyOpacity,
-    hideBubble: hideBubble, refreshBubble: refreshBubble, audioEnsure: audioEnsure, loadSounds: loadSounds, playSound: playSound,
-    size: size, pet: pet, resetPosition: resetPosition, applyPlate: applyPlate,
-    readPlateSample: function () { return plateApi.readSample() },
-    getPlateSample: function () { return plateApi.getSample() },
+    alarm: view => alerts.trigger(view),
   })
   // 浮动 UI（气泡 / 挂牌）放进桌宠的挂载容器，和桌宠共享 stacking context；
   // 不要再 append 到 body，否则会越过 DSH 设置页的层级。
@@ -414,16 +406,25 @@ export function startPet(mountContainer, getPendingInteractions) {
     offwork: function () { return settings.offwork || '' },
     container: petOverlayRoot,
   })
+  const alerts = createPomodoroAlerts({ settings, ensureAudio: audioEnsure, fire: runtime.fire, bubble: bubbleApi })
+  function togglePomodoro() {
+    if (!pomodoro.snapshot().active) alerts.clear()
+    audioEnsure()
+    pomodoro.toggle()
+  }
+  panelUi = createPanel({
+    pomodoro, alerts, togglePomodoro,
+    settings, saveSettings, resolveFlip, layout, repositionForAnchor, applyOpacity,
+    hideBubble, refreshBubble, audioEnsure, loadSounds, playSound, size, pet, resetPosition, applyPlate,
+    readPlateSample: () => plateApi.readSample(),
+    getPlateSample: () => plateApi.getSample(),
+  })
   stickerApi = createSticker({
     getState: function () { return stateApi ? stateApi.getState() : null }, pet: pet, size: size, settings: settings,
   })
   plateApi = createPlate({
     pomodoro,
-    togglePomodoro() {
-      audioEnsure()
-      loadSounds()
-      pomodoro.toggle()
-    },
+    togglePomodoro,
     settings: settings, pet: pet, size: size, host: host, container: petOverlayRoot,
     constrainPet: constrainPetForPlate,
     onSample: function (sample) { panelUi.updatePlateMetrics(sample) },
@@ -445,6 +446,7 @@ export function startPet(mountContainer, getPendingInteractions) {
     settle: settle, refreshBubble: refreshBubble, followBubble: followBubble, playSegment: function () { runtime.click() },
     showBubble: showBubble, showValleySticker: showValleySticker,
     openPanel: openPanel, closePanel: closePanel, panelIsOpen: panelIsOpen, insidePanel: insidePanel,
+    backPanel: () => panelUi.back(),
   })
 
   function boot() {

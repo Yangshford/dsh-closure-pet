@@ -91,7 +91,69 @@ export function createBubble(deps) {
   var approval = null
   var approvalCount = 0
 
+  // 审核 > 到点提醒 > 日常台词。审核暂时占用气泡时保留待确认的提醒。
+  let alarm = null
+  let alarmButton
+  let alarmTimeout
+
+  function dismissAlarm() {
+    clearTimeout(alarmTimeout)
+    alarm = null
+    if (!approval && bubbleMode === 'alarm') hideBubble()
+  }
+
+  function presentAlarm() {
+    if (!alarm || approval) return
+    clearTimeout(alarmTimeout)
+    hideBubble()
+    bubbleMode = 'alarm'
+    bubbleShown = true
+    refreshBubble()
+    popBubbleIn()
+    if (!alarm.confirm) alarmTimeout = setTimeout(dismissAlarm, 7500)
+  }
+
+  function showAlarm(copy, confirm, onConfirm) {
+    alarm = { copy, confirm, onConfirm }
+    presentAlarm()
+  }
+
+  function renderAlarm() {
+    if (!alarmButton) {
+      alarmButton = document.createElement('button')
+      alarmButton.type = 'button'
+      alarmButton.dataset.petInteractive = ''
+      alarmButton.style.cssText = 'position:absolute;box-sizing:border-box;left:0;top:0;width:max-content;max-width:calc(100vw - 20px);' +
+        'padding:10px 14px;background:#232333;color:#faf9ff;border:1px solid #686485;border-radius:13px;' +
+        'box-shadow:0 5px 15px #0003;font:13px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;text-align:left;' +
+        'pointer-events:auto;cursor:pointer;white-space:normal'
+      const title = document.createElement('strong')
+      title.style.cssText = 'display:block;font-size:15px'
+      const action = document.createElement('span')
+      action.style.cssText = 'display:block;margin-top:5px;text-align:right;color:#c3bcff;font-size:12px'
+      alarmButton.append(title, document.createElement('span'), action)
+      alarmButton.addEventListener('click', () => {
+        alarm?.onConfirm()
+        dismissAlarm()
+      })
+      bubbleEl.appendChild(alarmButton)
+    }
+    bubbleTextEl.style.display = bubbleSvg.style.display = 'none'
+    alarmButton.style.display = 'block'
+    const [title, body, action] = alarmButton.children
+    title.textContent = alarm.copy.title
+    title.style.color = alarm.copy.event === 'focus-complete' ? '#86ead1' : '#ffabb3'
+    body.textContent = alarm.copy.body
+    action.textContent = alarm.confirm ? '知道了 ✓' : '点击收起'
+    bubbleW = alarmButton.offsetWidth
+    bubbleH = alarmButton.offsetHeight
+    bubbleEl.style.width = bubbleW + 'px'
+    bubbleEl.style.height = bubbleH + 'px'
+    placeBubble()
+  }
+
   function hideBubble() {
+    if (alarmButton) alarmButton.style.display = 'none'
     bubbleShown = false
     approval = null
     bubbleDialogText = ''
@@ -529,6 +591,8 @@ export function createBubble(deps) {
   function refreshBubble() {
     if (!pet.pos) return
     ensureBubble()
+    if (alarm && !approval) return renderAlarm()
+    bubbleTextEl.style.display = bubbleSvg.style.display = ''
     var lines = bubbleLines()
     // 1) 先按占位尾巴量出尺寸；2) 用真实尺寸判定上下/左右；3) 用正确尾巴重画再落位
     renderBubble(lines, 0, false)
@@ -548,6 +612,7 @@ export function createBubble(deps) {
       if (!bubbleShown || !bubbleEl || !pet.pos) return
       var pos = placeBubble()
       // 尾巴指向/上下翻转发生变化时才重画外框
+      if (alarm && !approval) return
       if (pos.tailCenter !== bubbleTailCenter || pos.below !== bubbleTailUp) {
         bubbleTailCenter = pos.tailCenter
         bubbleTailUp = !!pos.below
@@ -606,7 +671,7 @@ export function createBubble(deps) {
   }
 
   function showBubble(eventText, eventMs) {
-    if (!settings.bubble || approval) return
+    if (!settings.bubble || approval || alarm) return
     ensureFont()
     var wasVisible = bubbleShown
     bubbleDialogText = ''
@@ -663,7 +728,7 @@ export function createBubble(deps) {
   }
 
   function showDialog(text, eventMs) {
-    if (!settings.bubble || !text || approval) return
+    if (!settings.bubble || !text || approval || alarm) return
     ensureFont()
     var wasVisible = bubbleShown
     bubbleEventRows = null
@@ -722,12 +787,18 @@ export function createBubble(deps) {
 
   function showApproval(request, count) {
     if (!request || !settings.bubble) {
-      if (approval) hideBubble()
+      if (approval) {
+        hideBubble()
+        presentAlarm()
+      }
       return
     }
     var changed = !approval || approval.id !== request.id
     if (!changed && approvalCount === count) return
-    if (changed) hideBubble()
+    if (changed) {
+      clearTimeout(alarmTimeout)
+      hideBubble()
+    }
     approval = request
     approvalCount = count
     bubbleMode = 'approval'
@@ -737,6 +808,7 @@ export function createBubble(deps) {
   }
 
   function dispose() {
+    dismissAlarm()
     hideBubble()
     if (bubbleFollowRaf) { cancelAnimationFrame(bubbleFollowRaf); bubbleFollowRaf = 0 }
     if (bubbleHideTimer) { clearTimeout(bubbleHideTimer); bubbleHideTimer = 0 }
@@ -753,5 +825,11 @@ export function createBubble(deps) {
     if (bubbleShown) refreshBubble()
   }
 
-  return { show: showBubble, dialog: showDialog, approval: showApproval, setOffwork: setOffwork, extend: extendDuration, refresh: refreshBubble, follow: followBubble, hide: hideBubble, dispose: dispose, isShown: function () { return bubbleShown } }
+  function hideNormal() {
+    if (alarm && !approval) return
+    hideBubble()
+    presentAlarm()
+  }
+
+  return { alarm: showAlarm, dismissAlarm, show: showBubble, dialog: showDialog, approval: showApproval, setOffwork: setOffwork, extend: extendDuration, refresh: refreshBubble, follow: followBubble, hide: hideNormal, dispose: dispose, isShown: function () { return bubbleShown } }
 }

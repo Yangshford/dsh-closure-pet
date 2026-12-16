@@ -11,7 +11,7 @@ function fixture(t) {
     getItem: () => saved,
     setItem: (_, value) => { saved = value },
   }
-  const create = () => createPomodoro({ now: () => time, alarm: msg => alerts.push(msg), render() {} })
+  const create = () => createPomodoro({ now: () => time, alarm: view => alerts.push(view), render() {} })
   let timer = create()
   t.after(() => { timer.dispose(); globalThis.localStorage = original })
   return {
@@ -53,10 +53,11 @@ test('番茄钟：累计四轮长休，单次响铃，不自动开始新一轮',
     assert.equal(f.timer.snapshot().text, i === 4 ? '15:00' : '05:00')
     if (i < 4) f.timer.reset()
   }
-  assert.equal(f.alerts.length, 4)
+  assert.deepEqual(f.alerts.map(view => view.phase), ['short', 'short', 'short', 'long'])
   f.advance(15 * 60000)
   f.reload()
   assert.equal(f.alerts.length, 5)
+  assert.equal(f.alerts[4].phase, 'focus')
   assert.equal(f.timer.snapshot().active, false)
   f.advance(86400000)
   assert.equal(f.timer.snapshot().today, 0)
