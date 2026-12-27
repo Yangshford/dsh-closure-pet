@@ -55,3 +55,9 @@ test('holidaysOutdated 仅在年份未收录时为真', () => {
   assert.equal(holidaysOutdated(Date.parse('2027-06-01T00:00:00Z')), false)
   assert.equal(holidaysOutdated(Date.parse('2030-06-01T00:00:00Z')), true)
 })
+
+test('DSH 0.4 优先使用准确的总量，缺少总量时计入缓存写入', () => {
+  const usage = { inputTokens: 20, outputTokens: 5, cacheReadTokens: 8, cacheWriteTokens: 2 }
+  assert.equal(tokenCount(usage), 35)
+  assert.equal(tokenCount({ ...usage, totalTokens: 33 }), 33)
+})

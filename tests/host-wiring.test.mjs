@@ -90,6 +90,12 @@ test('apply() 注册事件与全部路由', async (t) => {
     'prefix /dsh-closure/assets',
   ])
 
+  assert.ok(routes.every(route => route.auth === 'required'))
+  const guest = makeRes()
+  await routes.find(r => r.path === '/dsh-closure/state').handler(
+    makeReq('GET', '/dsh-closure/state'), guest.res, { principal: { kind: 'guest' } })
+  assert.equal(guest.out.statusCode, 403)
+
   // /state
   const state = await callRoute(routes, '/dsh-closure/state', 'GET')
   assert.equal(state.statusCode, 200)
@@ -193,4 +199,22 @@ test('apply() 注册事件与全部路由', async (t) => {
   assert.deepEqual((await approvals()).map(({ id }) => id), ['review-a'])
   root.handlers['session/disposed'][0](firstSession)
   assert.deepEqual(await approvals(), [])
+})
+
+test('DSH 0.4 子会话审批跟随父工作区，环境移除时回退到会话目录', async () => {
+  const { createApprovalTracker } = await import('../lib/approvals.js')
+  const runtime = { pendingApprovals: new Map() }
+  const registry = {
+    resolveBySession: id => id === 'parent' ? { defaultEnvironmentId: 'env' } : undefined,
+    environments: { mainDirectory: id => '/projects/' + id },
+  }
+  const tracker = createApprovalTracker({ get: key => key === 'workspaceRegistry' && registry }, { runtime, bump() {} })
+  const ask = id => {
+    tracker.onSessionEvent({ id, header: { parentSession: 'parent', cwd: '/old/path' } },
+      { type: 'approval/asked', data: { id } })
+    return runtime.pendingApprovals.get(id).workspace
+  }
+  assert.equal(ask('child'), 'env')
+  registry.environments.mainDirectory = () => { throw Error('removed') }
+  assert.equal(ask('next'), 'path')
 })
